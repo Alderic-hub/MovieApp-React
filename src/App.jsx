@@ -16,6 +16,9 @@ export default function App(){
     const [currentSearch, setCurrentSearch] = useState('');
     const [searchMode, setSearchMode] = useState(false);
     const [search_movies, setSearch_movies] = useState([]);
+    const [searchTotalpages, setSearchTotalpages] = useState(0);
+    const [isSearchloading, setIsSearchLoading] = useState(false);
+    const searchRequestId = useRef(0);
     const [movies,setMovies] = useState(() =>{
     const saved = sessionStorage.getItem('movies')
     return saved? JSON.parse(saved): []
@@ -76,32 +79,59 @@ export default function App(){
 
         const query = searchRef.current.value.trim();
 
-        if (!query) return;
+        if (!query || isSearchloading) return;
 
-        const new_Search_movies = await searchMovies({ query, page:1})
-        if (new_Search_movies){
-            setSearch_movies(new_Search_movies)
-            setCurrentSearch(query)
-            setSearchMode(true)
-            setSearchpage(2)
+        const requestId = ++searchRequestId.current;
+
+        setIsSearchLoading(true);
+        setSearch_movies([]);
+        setSearchpage(2);
+        setCurrentSearch(query);
+        setSearchMode(true);
+
+        try {
+            const data = await searchMovies({ query, page: 1 });
+
+            if (requestId !== searchRequestId.current) return;
+
+            setSearch_movies(data.results);
+            setSearchTotalpages(data.total_pages);
+        }finally {
+            if (requestId === searchRequestId.current){
+            setIsSearchLoading(false);}
         }
-
     }
 
-
     const Load_more = async () =>{
-
         
-        if (searchMode){
-            const new_setSearch_movies = await searchMovies({query : currentSearch, page : searchpage } )
-            if (new_setSearch_movies){
-                setSearch_movies((prevsetSearch_movies) => [
-                    ...prevsetSearch_movies,
-                    ...new_setSearch_movies.filter(
-                        (newMovie) => !prevsetSearch_movies.some((existingMovie) => existingMovie.id === newMovie.id)
-                    ),
-                ])
-                setSearchpage((prevPage) => prevPage + 1);
+        if (searchMode) {
+
+            if (isSearchloading || searchpage > searchTotalpages) return;
+
+            setIsSearchLoading(true);
+
+            try {
+                const data = await searchMovies({
+                    query: currentSearch,
+                    page: searchpage
+                });
+
+                setSearch_movies(prev => {
+                    const existingIds = new Set(prev.map(movie => movie.id));
+
+                    return [
+                        ...prev,
+                        ...data.results.filter(movie => !existingIds.has(movie.id))
+                    ];
+                });
+
+                if (data.results.length > 0) {
+                    setSearchpage(prev => prev + 1);
+                }
+
+            } finally {
+                setIsSearchLoading(false);
+                console.log("searchmovies", search_movies)
             }
         }
         else {
@@ -125,6 +155,8 @@ export default function App(){
     const on_home_click = () => {
         setSearchMode(false);
         setCurrentSearch('');
+        setSearch_movies([]);
+        setSearchTotalpages(0);
         searchRef.current.value = '';
     };
     return(
@@ -151,7 +183,9 @@ export default function App(){
                         isFavorite={favorite}
                         onToggle={toggleFavorite}
                         />
-                        <button onClick={()=>{Load_more()}}>Load More</button>
+                        <button onClick={()=>{Load_more()} } disabled={ searchMode && (isSearchloading || searchpage > searchTotalpages)}>
+                            Load More
+                        </button>
                     </>
                     }
                 />
