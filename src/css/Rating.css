@@ -1,0 +1,38 @@
+.rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  background: rgba(13, 15, 20, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.RatingIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.rating-icon {
+  width: 14px;
+  height: 14px;
+  fill: #f5c518;
+  filter: drop-shadow(0 0 4px rgba(245, 197, 24, 0.45));
+  transition: transform 0.2s ease;
+}
+
+.rating:hover .rating-icon {
+  transform: scale(1.15) rotate(-6deg);
+}
+
+.RatingResult {
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #f5f7fa;
+  font-variant-numeric: tabular-nums;
+}

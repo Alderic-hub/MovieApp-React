@@ -1,0 +1,60 @@
+.Movie-row_and_heading {
+  padding: 1.5rem 2.5rem 0.75rem;
+}
+
+.heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary, #f5f7fa);
+  margin-bottom: 0.65rem;
+}
+
+.heading::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 1.15em;
+  border-radius: 999px;
+  background: var(--accent-primary, #e50914);
+  box-shadow: 0 0 10px rgba(229, 9, 20, 0.6);
+}
+
+.movie-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.35rem;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding: 0.85rem 0.25rem 1.25rem;
+  scroll-behavior: smooth;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.movie-row::-webkit-scrollbar {
+  height: 6px;
+}
+
+.movie-row::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.movie-row::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  transition: background 0.2s ease;
+}
+
+.movie-row::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-primary, #e50914);
+}
+
+@media (max-width: 600px) {
+  .Movie-row_and_heading {
+    padding: 1.25rem 1.25rem 0.5rem;
+  }
+}
