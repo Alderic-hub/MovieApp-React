@@ -22,6 +22,126 @@ export async function get40TrendingMovies(props) {
   }
 }
 
+export const FILTER_OPTIONS = {
+  genre: [
+    { label: 'All', value: '' },
+    { label: 'Action', value: '28' },
+    { label: 'Adventure', value: '12' },
+    { label: 'Animation', value: '16' },
+    { label: 'Comedy', value: '35' },
+    { label: 'Crime', value: '80' },
+    { label: 'Documentary', value: '99' },
+    { label: 'Drama', value: '18' },
+    { label: 'Fantasy', value: '14' },
+    { label: 'Horror', value: '27' },
+    { label: 'Mystery', value: '9648' },
+    { label: 'Romance', value: '10749' },
+    { label: 'Sci-Fi', value: '878' },
+    { label: 'Thriller', value: '53' },
+  ],
+  year: [
+    { label: 'Any', value: '' },
+    { label: '2026', value: '2026' },
+    { label: '2025', value: '2025' },
+    { label: '2024', value: '2024' },
+    { label: '2023', value: '2023' },
+    { label: '2022', value: '2022' },
+    { label: '2021', value: '2021' },
+    { label: '2020', value: '2020' },
+    { label: '2010s', value: '2010s' },
+    { label: '2000s', value: '2000s' },
+  ],
+  provider: [
+    { label: 'All', value: '' },
+    { label: 'Netflix', value: '8' },
+    { label: 'Prime Video', value: '9' },
+    { label: 'Disney+', value: '337' },
+    { label: 'Apple TV+', value: '350' },
+    { label: 'Max', value: '1899' },
+    { label: 'Hulu', value: '15' },
+  ],
+  country: [
+    { label: 'Any', value: '' },
+    { label: 'United States', value: 'US' },
+    { label: 'United Kingdom', value: 'GB' },
+    { label: 'South Korea', value: 'KR' },
+    { label: 'Japan', value: 'JP' },
+    { label: 'France', value: 'FR' },
+    { label: 'India', value: 'IN' },
+    { label: 'Spain', value: 'ES' },
+  ],
+  sort: [
+    { label: 'Popular', value: 'popularity.desc' },
+    { label: 'Top Rated', value: 'vote_average.desc' },
+    { label: 'Newest', value: 'primary_release_date.desc' },
+    { label: 'Oldest', value: 'primary_release_date.asc' },
+    { label: 'Most Voted', value: 'vote_count.desc' },
+  ],
+};
+
+export async function discoverMovies({
+  genre = '',
+  year = '',
+  provider = '',
+  country = '',
+  sort = 'popularity.desc',
+  page = 1,
+}) {
+  try {
+    const params = new URLSearchParams({
+      api_key: API_KEY,
+      language: 'en-US',
+      include_adult: 'false',
+      sort_by: sort || 'popularity.desc',
+      page: String(page),
+    });
+
+    if (genre) params.set('with_genres', genre);
+
+    if (year === '2010s') {
+      params.set('primary_release_date.gte', '2010-01-01');
+      params.set('primary_release_date.lte', '2019-12-31');
+    } else if (year === '2000s') {
+      params.set('primary_release_date.gte', '2000-01-01');
+      params.set('primary_release_date.lte', '2009-12-31');
+    } else if (year) {
+      params.set('primary_release_year', year);
+    }
+
+    if (provider) {
+      params.set('with_watch_providers', provider);
+      params.set('watch_region', country || 'US');
+    }
+
+    if (country) {
+      params.set('with_origin_country', country);
+    }
+
+    if (sort === 'vote_average.desc') {
+      params.set('vote_count.gte', '250');
+    }
+
+    const response = await fetch(`${BASE_URL}/discover/movie?${params}`);
+
+    if (!response.ok) {
+      throw new Error(`TMDB Discover Error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return {
+      results: data.results || [],
+      page: data.page || page,
+      total_pages: data.total_pages || 1,
+    };
+  } catch (error) {
+    console.error('Failed to discover movies:', error);
+    return {
+      results: [],
+      page,
+      total_pages: 0,
+    };
+  }
+}
 
 // Normalize titles before comparing them
 function normalizeTitle(title = '') {
@@ -149,6 +269,23 @@ export async function searchMovies({ query = '', page = 1 }) {
   }
 }
 
+export async function getMovieDetails(movieId) {
+  try {
+    const response = await fetch(
+      `${BASE_URL}/movie/${movieId}?api_key=${API_KEY}&language=en-US&append_to_response=credits,videos,images,release_dates&include_image_language=en,null`
+    );
+
+    if (!response.ok) {
+      throw new Error(`TMDB Details Error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data;
+  } catch (error) {
+    console.error('Failed to fetch movie details:', error);
+    return null;
+  }
+}
 
 export async function getFavoriteMovies(props) {
   try {

@@ -10,11 +10,12 @@ export default function MovieRow(props) {
         <div className="movie-row">
         {props.movies.map((movie) => (
             <Card key={movie.id} 
-                isFavorite={props.isFavorite.includes(movie.id)}
-                onToggle = {()  => props.onToggle(movie.id)}
-                rating = {movie.vote_average}
-                alt = {movie.title}
-                url = {"https://image.tmdb.org/t/p/w1280" + movie.poster_path}  
+                id={movie.id}
+                title={movie.title}
+                rating={movie.vote_average}
+                releaseDate={movie.release_date}
+                language={movie.original_language}
+                url={"https://image.tmdb.org/t/p/w500" + movie.poster_path}  
             />
         ))}
         </div>
