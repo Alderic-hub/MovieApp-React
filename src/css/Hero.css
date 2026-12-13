@@ -1,0 +1,286 @@
+/* The hero slides up under the floating navbar (--nav-h, see Navbar.css). */
+.hero,
+.hero-empty {
+  margin-top: calc(-1 * var(--nav-h));
+}
+
+.hero-empty {
+  height: var(--nav-h);
+}
+
+.hero {
+  position: relative;
+  /* Nearly full screen, leaving a peek of the next section below */
+  height: clamp(520px, calc(100vh - 96px), 1200px);
+  height: clamp(520px, calc(100svh - 96px), 1200px);
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  animation: hero-appear 0.5s ease both;
+}
+
+@keyframes hero-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Cross-fading banner images. The group (images + shading) is masked so its
+   bottom edge dissolves into the tinted page behind it: no seam. */
+.hero-backdrops,
+.hero-backdrop {
+  position: absolute;
+  inset: 0;
+}
+
+.hero-backdrops {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 60%, transparent 100%);
+}
+
+.hero-backdrop {
+  background-size: cover;
+  background-position: center 22%;
+  opacity: 0;
+  transition: opacity 1s ease;
+  will-change: opacity;
+  /* Static colour boost: banners look vivid, not washed out */
+  filter: saturate(1.15) contrast(1.05);
+}
+
+.hero-backdrop.active {
+  opacity: 1;
+}
+
+/* Light shading: just enough on the left (text) and top (navbar) so colours
+   show through. It lives inside the masked group, so it fades out with it. */
+.hero-backdrops::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to right, rgba(10, 12, 18, 0.68) 0%, rgba(10, 12, 18, 0.28) 42%, rgba(10, 12, 18, 0) 78%),
+    linear-gradient(to bottom, rgba(10, 12, 18, 0.32) 0%, transparent 24%);
+}
+
+.hero-content {
+  position: relative;
+  z-index: 2;
+  width: min(640px, 100%);
+  padding: 0 2.5rem 5.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  animation: hero-in 0.7s ease both;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.55);
+}
+
+@keyframes hero-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.hero-logo {
+  max-width: min(420px, 80%);
+  max-height: 140px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  object-position: left bottom;
+  align-self: flex-start;
+  filter: drop-shadow(0 6px 22px rgba(0, 0, 0, 0.65));
+}
+
+.hero-title {
+  font-size: clamp(2rem, 4.4vw, 3.4rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.7);
+}
+
+.hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+}
+
+.hero-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.hero-kind {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.hero-overview {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.98rem;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.86);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.hero-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1.6rem;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0d0f14;
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.hero-play:hover {
+  background: #e6e8ec;
+  transform: scale(1.03);
+}
+
+.hero-circle-btn {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(30, 33, 41, 0.62);
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.hero-circle-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+  transform: scale(1.06);
+}
+
+.hero-circle-btn.active {
+  background: #ffffff;
+  color: #0d0f14;
+}
+
+/* Progress dots, bottom right */
+.hero-dots {
+  position: absolute;
+  right: 2.5rem;
+  bottom: 3.2rem;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.hero-dot {
+  position: relative;
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.4);
+  overflow: hidden;
+  cursor: pointer;
+  transition: width 0.4s ease, background-color 0.2s ease;
+}
+
+.hero-dot:hover {
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.hero-dot.active {
+  width: 38px;
+  background: rgba(255, 255, 255, 0.3);
+  cursor: default;
+}
+
+/* The "loading" fill: a visual countdown that grows over the slide duration */
+.hero-dot-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #ffffff;
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation-name: hero-dot-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes hero-dot-fill {
+  to { transform: scaleX(1); }
+}
+
+.hero-dot:focus-visible,
+.hero-play:focus-visible,
+.hero-circle-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+/* Loading skeleton */
+.hero-skeleton {
+  background: linear-gradient(100deg, #12151d 30%, #1a1f2b 50%, #12151d 70%);
+  background-size: 200% 100%;
+  animation: card-shimmer 1.4s ease-in-out infinite;
+}
+
+@media (max-width: 680px) {
+  .hero {
+    height: clamp(520px, calc(100vh - 80px), 900px);
+    height: clamp(520px, calc(100svh - 80px), 900px);
+  }
+
+  .hero-content {
+    padding: 0 1.25rem 4.6rem;
+  }
+
+  .hero-dots {
+    right: 1.25rem;
+    bottom: 2.2rem;
+  }
+
+  .hero-overview {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-backdrop { transition: opacity 0.4s ease; }
+  .hero-content { animation: none; }
+  .hero { animation: none; }
+  .hero-skeleton { animation: none; }
+}
+
+.hero-play,
+.hero-circle-btn {
+  text-shadow: none;
+}

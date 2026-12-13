@@ -1,0 +1,160 @@
+/* Pages that sit directly under the floating navbar get top spacing */
+.page-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem 2.5rem 0;
+}
+
+.type-toggle {
+  display: inline-flex;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.type-toggle button {
+  padding: 0.4rem 1.1rem;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary, #9aa4b2);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.type-toggle button:hover {
+  color: var(--text-primary, #f5f7fa);
+}
+
+.type-toggle button.active {
+  background: #ffffff;
+  color: #0d0f14;
+}
+
+.provider-header {
+  gap: 0.9rem;
+}
+
+.provider-header-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  object-fit: cover;
+}
+
+.provider-header-name {
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin-right: auto;
+}
+
+/* Search page. It fills the space between the navbar and the footer (main is
+   a flex column), so the search box is centred on the free area and the
+   footer stays at the bottom. */
+.search-page {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.search-hero {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 0 1.25rem;
+  min-height: 16rem;
+  justify-content: center;
+}
+
+/* Once results show, the search box moves up to the top of the page */
+.has-query .search-hero {
+  flex: 0 0 auto;
+  min-height: 0;
+  padding-top: 1.5rem;
+  justify-content: flex-start;
+}
+
+.search-box {
+  width: min(620px, 100%);
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.4rem 0.35rem 1.5rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.search-box:focus-within {
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.45);
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary, #f5f7fa);
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.search-input::placeholder {
+  color: var(--text-secondary, #9aa4b2);
+}
+
+.search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-submit {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #0d0f14;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.search-submit:hover {
+  transform: scale(1.06);
+}
+
+.search-submit:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+.search-prompt {
+  color: var(--text-secondary, #9aa4b2);
+  font-size: 1rem;
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .page-toolbar {
+    padding: 1rem 1.25rem 0;
+  }
+}

@@ -1,24 +1,56 @@
-import Card from './Card'
-import '../css/MovieRow.css'
+import Card from './Card';
+import { getDate, getTitle, getType } from '../utils/media';
+import '../css/MovieRow.css';
 
-export default function MovieRow(props) {
+const SKELETON_COUNT = 12;
+
+export default function MovieRow({
+  movies,
+  type = 'movie',
+  heading,
+  loading = false,
+  error = null,
+  emptyMessage = 'Nothing here yet.',
+  onRetry,
+}) {
+  const showSkeletons = loading && movies.length === 0;
+  const showEmpty = !loading && !error && movies.length === 0;
+
   return (
-    <div className='Movie-row_and_heading'>
+    <section className="Movie-row_and_heading">
+      <h2 className="heading">{heading}</h2>
 
-        <h2 className='heading'>{props.heading}</h2>
-
-        <div className="movie-row">
-        {props.movies.map((movie) => (
-            <Card key={movie.id} 
-                id={movie.id}
-                title={movie.title}
-                rating={movie.vote_average}
-                releaseDate={movie.release_date}
-                language={movie.original_language}
-                url={"https://image.tmdb.org/t/p/w500" + movie.poster_path}  
-            />
+      <div className="movie-row">
+        {movies.map((movie) => (
+          <Card
+            key={`${getType(movie, type)}-${movie.id}`}
+            id={movie.id}
+            type={getType(movie, type)}
+            title={getTitle(movie)}
+            rating={movie.vote_average}
+            releaseDate={getDate(movie)}
+            posterPath={movie.poster_path}
+          />
         ))}
+
+        {showSkeletons &&
+          Array.from({ length: SKELETON_COUNT }, (_, i) => (
+            <div key={i} className="card card-skeleton" aria-hidden="true" />
+          ))}
+      </div>
+
+      {showEmpty && <p className="row-status">{emptyMessage}</p>}
+
+      {error && (
+        <div className="row-status row-error" role="alert">
+          <p>{error}</p>
+          {onRetry && (
+            <button type="button" onClick={onRetry}>
+              Try again
+            </button>
+          )}
         </div>
-    </div>
+      )}
+    </section>
   );
 }

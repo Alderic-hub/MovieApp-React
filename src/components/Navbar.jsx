@@ -1,7 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
-import { Film, Heart, Search, ChevronDown, X } from 'lucide-react';
-import { FILTER_OPTIONS } from '../assets/TMDBmovies';
+import {
+  Film,
+  Heart,
+  Clapperboard,
+  Tv,
+  Search,
+  ChevronDown,
+  X,
+} from 'lucide-react';
+import { DEFAULT_FILTERS, FILTER_OPTIONS, hasActiveFilters } from '../constants/filters';
 import '../css/Navbar.css';
 
 const FILTER_CONFIG = [
@@ -13,80 +21,124 @@ const FILTER_CONFIG = [
 ];
 
 export default function Navbar({
-  on_home_click,
+  onResetFilters,
   favoriteCount = 0,
-  onSearchFocus,
-  filters = {
-    genre: '',
-    year: '',
-    provider: '',
-    country: '',
-    sort: 'popularity.desc',
-  },
+  filters = DEFAULT_FILTERS,
   onFilterChange,
   filterOptions = FILTER_OPTIONS,
 }) {
   const navigate = useNavigate();
   const location = useLocation();
   const filterBarRef = useRef(null);
+  const genreBtnRef = useRef(null);
+  const focusMenuOnOpen = useRef(false);
 
-  const [scrolled, setScrolled] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState(null);
 
-  // Scroll listener. Uses a capture listener on the document so it also works
-  // when .MainBody mounts after the navbar, and re-checks on every route change.
+  // Filters live on the Movies and Shows pages, so the bar only exists there.
+  const onMediaPage = location.pathname === '/movies' || location.pathname === '/shows';
+  const currentType = location.pathname === '/shows' ? 'tv' : 'movie';
+  const barOpen = filtersOpen && onMediaPage;
+  const filtersActive = hasActiveFilters(filters);
+
+  // Leaving Movies/Shows by any route (link, keyboard, back button) closes
+  // the bar, so it can't reappear open later.
+  const [seenPath, setSeenPath] = useState(location.pathname);
+  if (seenPath !== location.pathname) {
+    setSeenPath(location.pathname);
+    if (!onMediaPage) {
+      setFiltersOpen(false);
+      setOpenDropdown(null);
+    }
+  }
+
+  // Close the whole filter bar (and any open dropdown) when clicking outside
+  // it, or on Escape. Chosen filters stay applied, same as the Cancel button.
   useEffect(() => {
-    const getScrollTop = () => {
-      const mainBody = document.querySelector('.MainBody');
-      return Math.max(
-        window.scrollY || 0,
-        document.documentElement.scrollTop || 0,
-        mainBody ? mainBody.scrollTop : 0
-      );
-    };
+    if (!barOpen) return;
 
-    const handleScroll = (e) => {
-      // Ignore scrolling inside the navbar itself (e.g. a long dropdown menu)
-      if (e && e.target instanceof Element && e.target.closest('.Navbar')) return;
-      setScrolled(getScrollTop() > 40);
-    };
-
-    handleScroll();
-    document.addEventListener('scroll', handleScroll, {
-      passive: true,
-      capture: true,
-    });
-    return () => document.removeEventListener('scroll', handleScroll, true);
-  }, [location.pathname]);
-
-  // Close open dropdown menu on outside click
-  useEffect(() => {
-    if (!openDropdown) return;
-
-    const handleDocumentClick = (e) => {
+    const handlePointerDown = (e) => {
       if (filterBarRef.current && !filterBarRef.current.contains(e.target)) {
         setOpenDropdown(null);
+        setFiltersOpen(false);
       }
     };
 
-    document.addEventListener('click', handleDocumentClick);
-    return () => document.removeEventListener('click', handleDocumentClick);
+    const handleKeyDown = (e) => {
+      if (e.key !== 'Escape') return;
+      setOpenDropdown(null);
+      setFiltersOpen(false);
+      // The Genre button reappears; hand keyboard focus back to it.
+      requestAnimationFrame(() => genreBtnRef.current?.focus());
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown, { passive: true });
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [barOpen]);
+
+  // Move focus into a menu opened with the keyboard
+  useEffect(() => {
+    if (!openDropdown || !focusMenuOnOpen.current) return;
+    focusMenuOnOpen.current = false;
+    const menu = filterBarRef.current?.querySelector('.filter-menu');
+    (menu?.querySelector('.selected') || menu?.querySelector('button'))?.focus();
   }, [openDropdown]);
 
-  const handleQuickSearch = () => {
-    setOpenDropdown(null);
-    navigate('/');
-    if (onSearchFocus) {
-      setTimeout(() => onSearchFocus(), 60);
+  const handleFilterBarKeyDown = (e) => {
+    if (!openDropdown) return;
+    const menu = filterBarRef.current?.querySelector('.filter-menu');
+    const items = menu ? Array.from(menu.querySelectorAll('button')) : [];
+    const index = items.indexOf(document.activeElement);
+
+    if (index !== -1 && e.key === 'ArrowDown') {
+      e.preventDefault();
+      items[(index + 1) % items.length].focus();
+    } else if (index !== -1 && e.key === 'ArrowUp') {
+      e.preventDefault();
+      items[(index - 1 + items.length) % items.length].focus();
+    } else if (index !== -1 && e.key === 'Home') {
+      e.preventDefault();
+      items[0].focus();
+    } else if (index !== -1 && e.key === 'End') {
+      e.preventDefault();
+      items[items.length - 1].focus();
     }
   };
 
+  const handleTriggerKeyDown = (e, key) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      focusMenuOnOpen.current = true;
+      setOpenDropdown(key);
+    }
+  };
+
+  // Opening Genre anywhere but Movies / Shows takes you to Movies first;
+  // on Shows it stays on Shows.
   const handleOpenFilters = () => {
     setFiltersOpen(true);
-    if (location.pathname !== '/') {
-      navigate('/');
-    }
+    if (!onMediaPage) navigate('/movies');
+  };
+
+  // Movies | Shows switch inside the bar. Filters are kept.
+  const handleSwitchType = (type) => {
+    setOpenDropdown(null);
+    if (type === currentType) return;
+    navigate(type === 'tv' ? '/shows' : '/movies');
+    window.scrollTo({ top: 0 });
+  };
+
+  // Home / Movies / Shows tabs start fresh, even when already on that page.
+  const handleTabClick = () => {
+    setOpenDropdown(null);
+    if (onResetFilters) onResetFilters();
   };
 
   const handleCancelFilters = () => {
@@ -96,9 +148,6 @@ export default function Navbar({
 
   const handleSelectOption = (key, optionValue) => {
     setOpenDropdown(null);
-    if (location.pathname !== '/') {
-      navigate('/');
-    }
     if (onFilterChange) {
       onFilterChange(key, optionValue);
     }
@@ -122,18 +171,13 @@ export default function Navbar({
 
   return (
     <header
-      className={`Navbar ${scrolled ? 'scrolled' : ''} ${
-        filtersOpen ? 'filters-open' : ''
-      }`}
+      className={`Navbar ${barOpen ? 'filters-open' : ''}`}
     >
       {/* Left Brand Cluster */}
       <Link
         to="/"
         className="Navbar_brand"
-        onClick={() => {
-          setOpenDropdown(null);
-          if (on_home_click) on_home_click();
-        }}
+        onClick={handleTabClick}
       >
         <svg
           className="PopcornIcon"
@@ -158,16 +202,35 @@ export default function Navbar({
           <NavLink
             to="/"
             end
-            onClick={() => {
-              setOpenDropdown(null);
-              if (on_home_click) on_home_click();
-            }}
+            onClick={handleTabClick}
             className={({ isActive }) =>
               `nav-pill-link ${isActive ? 'active' : ''}`
             }
           >
             <Film size={16} strokeWidth={2.2} />
             <span>Home</span>
+          </NavLink>
+
+          <NavLink
+            to="/movies"
+            onClick={handleTabClick}
+            className={({ isActive }) =>
+              `nav-pill-link ${isActive ? 'active' : ''}`
+            }
+          >
+            <Clapperboard size={16} strokeWidth={2.2} />
+            <span>Movies</span>
+          </NavLink>
+
+          <NavLink
+            to="/shows"
+            onClick={handleTabClick}
+            className={({ isActive }) =>
+              `nav-pill-link ${isActive ? 'active' : ''}`
+            }
+          >
+            <Tv size={16} strokeWidth={2.2} />
+            <span>Shows</span>
           </NavLink>
 
           <NavLink
@@ -186,23 +249,28 @@ export default function Navbar({
 
           <span className="nav-pill-divider" aria-hidden="true" />
 
-          <button
-            type="button"
-            className="nav-pill-icon-btn nav-pill-search"
-            onClick={handleQuickSearch}
-            aria-label="Search movies"
-            title="Search movies"
+          <NavLink
+            to="/search"
+            onClick={() => setOpenDropdown(null)}
+            className={({ isActive }) =>
+              `nav-pill-icon-btn nav-pill-search ${isActive ? 'active' : ''}`
+            }
+            aria-label="Search"
+            title="Search"
           >
             <Search size={17} strokeWidth={2.2} />
-          </button>
+          </NavLink>
 
           <div className="nav-genre-wrap">
             <button
               type="button"
-              className="nav-pill-icon-btn nav-pill-genre"
+              ref={genreBtnRef}
+              className={`nav-pill-icon-btn nav-pill-genre ${
+                filtersActive && onMediaPage ? 'has-filters' : ''
+              }`}
               onClick={handleOpenFilters}
-              aria-label="Genre"
-              aria-expanded={filtersOpen}
+              aria-label={filtersActive && onMediaPage ? 'Genre (filters active)' : 'Genre'}
+              aria-expanded={barOpen}
             >
               <svg
                 className="nav-genre-icon"
@@ -223,8 +291,27 @@ export default function Navbar({
         <div
           ref={filterBarRef}
           className="Navbar_filters"
-          aria-hidden={!filtersOpen}
+          aria-hidden={!barOpen}
+          onKeyDown={handleFilterBarKeyDown}
         >
+          <div className="filter-type-toggle" role="group" aria-label="Show">
+            {[
+              ['movie', 'Movies'],
+              ['tv', 'Shows'],
+            ].map(([type, label]) => (
+              <button
+                key={type}
+                type="button"
+                className={currentType === type ? 'active' : ''}
+                aria-pressed={currentType === type}
+                onClick={() => handleSwitchType(type)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="filter-bar-divider" aria-hidden="true" />
+
           {FILTER_CONFIG.map(({ key, defaultLabel }) => {
             const { text, isChosen } = getButtonDisplay(key, defaultLabel);
             const isOpen = openDropdown === key;
@@ -242,6 +329,9 @@ export default function Navbar({
                     setOpenDropdown((prev) => (prev === key ? null : key))
                   }
                   aria-expanded={isOpen}
+                  aria-haspopup="menu"
+                  data-filter={key}
+                  onKeyDown={(e) => handleTriggerKeyDown(e, key)}
                 >
                   <span>{text}</span>
                   <ChevronDown size={15} className="filter-chevron" />

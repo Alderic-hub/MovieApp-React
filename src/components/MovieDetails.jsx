@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowUp,
@@ -9,12 +9,45 @@ import {
   Layers,
   X,
 } from 'lucide-react';
-import { getMovieDetails } from '../assets/TMDBmovies';
+import { getDetails } from '../services/tmdb';
+import { favKey } from '../utils/media';
 import '../css/MovieDetails.css';
 
-export default function MovieDetails({ isFavorite = [], onToggle }) {
+// Picks up to 3 YouTube trailers/teasers, best first.
+function pickTrailers(media) {
+  return (media.videos?.results || [])
+    .filter(
+      (v) =>
+        v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser')
+    )
+    .sort((a, b) => {
+      if (a.type === 'Trailer' && b.type !== 'Trailer') return -1;
+      if (a.type !== 'Trailer' && b.type === 'Trailer') return 1;
+      return Number(b.official) - Number(a.official);
+    })
+    .slice(0, 3);
+}
+
+// Details for a movie (/movie/:id) or a show (/tv/:id). Remounts whenever the
+// title changes so every piece of state starts fresh.
+export default function MovieDetails({ type = 'movie', ...props }) {
   const { id } = useParams();
+  return (
+    <MovieDetailsContent key={`${type}-${id}`} id={id} type={type} {...props} />
+  );
+}
+
+function MovieDetailsContent({ id, type, favoriteIds = [], onToggle }) {
+  const isTv = type === 'tv';
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // 'default' means this page was the first one opened in this tab, so
+  // going back would leave the site. Go home instead.
+  const goBack = () => {
+    if (location.key !== 'default') navigate(-1);
+    else navigate('/');
+  };
 
   const [movie, setMovie] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -22,24 +55,25 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
   const [isOverviewExpanded, setIsOverviewExpanded] = useState(false);
   const [activeTrailer, setActiveTrailer] = useState(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [now] = useState(() => Date.now());
+  // The hero's Play button links here with { play: true } to open the trailer.
+  const [playOnLoad] = useState(() => Boolean(location.state?.play));
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 
     let isMounted = true;
-    setLoading(true);
-    setError(null);
-    setIsOverviewExpanded(false);
-    setActiveTrailer(null);
 
     async function fetchDetails() {
-      const data = await getMovieDetails(id);
-      if (!isMounted) return;
-
-      if (!data) {
-        setError('Could not load movie details.');
-      } else {
+      try {
+        const data = await getDetails(type, id);
+        if (!isMounted) return;
         setMovie(data);
+        if (playOnLoad) setActiveTrailer(pickTrailers(data)[0] || null);
+      } catch (err) {
+        if (!isMounted) return;
+        console.error(err);
+        setError('Could not load details.');
       }
       setLoading(false);
     }
@@ -49,7 +83,7 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
     return () => {
       isMounted = false;
     };
-  }, [id]);
+  }, [id, type, playOnLoad]);
 
   // Show floating scroll-to-top button after scrolling down
   useEffect(() => {
@@ -77,7 +111,7 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
     return (
       <div className="details-status">
         <div className="details-spinner" />
-        <p>Loading movie details...</p>
+        <p>Loading details...</p>
       </div>
     );
   }
@@ -85,8 +119,8 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
   if (error || !movie) {
     return (
       <div className="details-status">
-        <p>{error || 'Movie not found.'}</p>
-        <button className="details-back-btn" onClick={() => navigate(-1)}>
+        <p>{error || 'Not found.'}</p>
+        <button className="details-back-btn" onClick={goBack}>
           <ArrowLeft size={18} />
           <span>Go Back</span>
         </button>
@@ -96,7 +130,7 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
 
   // Images & Logos
   const backdropUrl = movie.backdrop_path
-    ? `https://image.tmdb.org/t/p/original${movie.backdrop_path}`
+    ? `https://image.tmdb.org/t/p/w1280${movie.backdrop_path}`
     : null;
 
   const titleLogo =
@@ -107,26 +141,37 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
     ? `https://image.tmdb.org/t/p/w500${titleLogo.file_path}`
     : null;
 
+  const title = movie.title || movie.name;
+  const releaseDate = movie.release_date || movie.first_air_date;
+  // Shows list typical episode length instead of a single runtime
+  const runtime = movie.runtime || movie.episode_run_time?.[0] || 0;
+
   // Certification (US first, then first available)
   const usRelease = movie.release_dates?.results?.find(
     (r) => r.iso_3166_1 === 'US'
   );
-  const certification =
+  const movieCertification =
     usRelease?.release_dates?.find((d) => d.certification)?.certification ||
     movie.release_dates?.results
       ?.flatMap((r) => r.release_dates)
       ?.find((d) => d.certification)?.certification ||
     null;
+  const showRatings = movie.content_ratings?.results || [];
+  const showCertification =
+    (showRatings.find((r) => r.iso_3166_1 === 'US') || showRatings.find((r) => r.rating))
+      ?.rating || null;
+  const certification = isTv ? showCertification : movieCertification;
 
-  // Director
-  const directors =
-    movie.credits?.crew?.filter((person) => person.job === 'Director') || [];
+  // Director (movies) or creators (shows)
+  const directors = isTv
+    ? movie.created_by || []
+    : movie.credits?.crew?.filter((person) => person.job === 'Director') || [];
 
   // Formatting Helpers
-  const releaseYear = movie.release_date ? movie.release_date.slice(0, 4) : null;
+  const releaseYear = releaseDate ? releaseDate.slice(0, 4) : null;
 
-  const formattedReleaseDate = movie.release_date
-    ? new Date(movie.release_date + 'T00:00:00').toLocaleDateString('en-US', {
+  const formattedReleaseDate = releaseDate
+    ? new Date(releaseDate + 'T00:00:00').toLocaleDateString('en-US', {
         month: 'short',
         day: 'numeric',
         year: 'numeric',
@@ -142,7 +187,7 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
 
   const getEndsAtTime = (minutes) => {
     if (!minutes) return null;
-    const end = new Date(Date.now() + minutes * 60000);
+    const end = new Date(now + minutes * 60000);
     return end.toLocaleTimeString('en-US', {
       hour: 'numeric',
       minute: '2-digit',
@@ -167,24 +212,13 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
   // Cast & Videos
   const cast = movie.credits?.cast?.slice(0, 16) || [];
 
-    const trailers = (movie.videos?.results || [])
-        .filter(
-        (v) =>
-            v.site === 'YouTube' &&
-            (v.type === 'Trailer' || v.type === 'Teaser')
-        )
-        .sort((a, b) => {
-        if (a.type === 'Trailer' && b.type !== 'Trailer') return -1;
-        if (a.type !== 'Trailer' && b.type === 'Trailer') return 1;
-        return Number(b.official) - Number(a.official);
-        })
-        .slice(0, 3);
+    const trailers = pickTrailers(movie);
 
   const primaryTrailer = trailers[0] || null;
   const studioLogos =
     movie.production_companies?.filter((c) => c.logo_path).slice(0, 3) || [];
 
-  const isInWatchlist = isFavorite.includes(movie.id);
+  const isInWatchlist = favoriteIds.includes(favKey(type, movie.id));
   const hasLongOverview = (movie.overview?.length || 0) > 220;
 
   return (
@@ -212,7 +246,7 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
           <button
             type="button"
             className="details-back-btn"
-            onClick={() => navigate(-1)}
+            onClick={goBack}
           >
             <ArrowLeft size={17} />
             <span>Back</span>
@@ -224,11 +258,11 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
               {titleLogoUrl ? (
                 <img
                   src={titleLogoUrl}
-                  alt={movie.title}
+                  alt={title}
                   className="details-title-logo"
                 />
               ) : (
-                <h1 className="details-title">{movie.title}</h1>
+                <h1 className="details-title">{title}</h1>
               )}
 
               {movie.genres && movie.genres.length > 0 && (
@@ -257,12 +291,12 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
                 <button
                   type="button"
                   className={`details-watchlist-btn ${isInWatchlist ? 'active' : ''}`}
-                  onClick={() => onToggle(movie.id)}
+                  onClick={() => onToggle(type, movie.id)}
                   aria-label={
-                    isInWatchlist ? 'Remove from Favorites' : 'Add to Favorites'
+                    isInWatchlist ? 'Remove from My List' : 'Add to My List'
                   }
                   title={
-                    isInWatchlist ? 'Remove from Favorites' : 'Add to Favorites'
+                    isInWatchlist ? 'Remove from My List' : 'Add to My List'
                   }
                 >
                   <Heart
@@ -276,7 +310,13 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
               {/* Metadata Strip */}
               <div className="details-meta-strip">
                 {releaseYear && <span>{releaseYear}</span>}
-                {movie.runtime > 0 && <span>{formatRuntime(movie.runtime)}</span>}
+                {isTv && movie.number_of_seasons > 0 && (
+                  <span>
+                    {movie.number_of_seasons}{' '}
+                    {movie.number_of_seasons === 1 ? 'Season' : 'Seasons'}
+                  </span>
+                )}
+                {runtime > 0 && <span>{formatRuntime(runtime)}</span>}
                 {certification && (
                   <span className="details-cert-badge">{certification}</span>
                 )}
@@ -291,7 +331,9 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
               {/* Director */}
               {directors.length > 0 && (
                 <p className="details-director">
-                  <span className="details-muted-label">Director: </span>
+                  <span className="details-muted-label">
+                    {isTv ? 'Created by: ' : 'Director: '}
+                  </span>
                   {directors.map((d) => d.name).join(', ')}
                 </p>
               )}
@@ -321,15 +363,50 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
             {/* Right Column: Translucent Glass Specs Card + Studio Logos */}
             <div className="details-hero-right">
               <div className="details-specs-card">
-                {movie.runtime > 0 && (
+                {isTv && movie.number_of_seasons > 0 && (
                   <div className="spec-row">
-                    <span className="spec-label">Runtime</span>
+                    <span className="spec-label">Seasons</span>
                     <span className="spec-value">
-                      {formatRuntime(movie.runtime)}
-                      <span className="spec-sub">
-                        {' '}
-                        • Ends {getEndsAtTime(movie.runtime)}
-                      </span>
+                      {movie.number_of_seasons}
+                      {movie.number_of_episodes > 0 && (
+                        <span className="spec-sub">
+                          {' '}
+                          • {movie.number_of_episodes} episodes
+                        </span>
+                      )}
+                    </span>
+                  </div>
+                )}
+
+                {isTv && movie.status && (
+                  <div className="spec-row">
+                    <span className="spec-label">Status</span>
+                    <span className="spec-value">{movie.status}</span>
+                  </div>
+                )}
+
+                {isTv && movie.networks?.length > 0 && (
+                  <div className="spec-row">
+                    <span className="spec-label">Network</span>
+                    <span className="spec-value">
+                      {movie.networks.map((n) => n.name).join(', ')}
+                    </span>
+                  </div>
+                )}
+
+                {runtime > 0 && (
+                  <div className="spec-row">
+                    <span className="spec-label">
+                      {isTv ? 'Episode' : 'Runtime'}
+                    </span>
+                    <span className="spec-value">
+                      {formatRuntime(runtime)}
+                      {!isTv && (
+                        <span className="spec-sub">
+                          {' '}
+                          • Ends {getEndsAtTime(runtime)}
+                        </span>
+                      )}
                     </span>
                   </div>
                 )}
@@ -343,12 +420,14 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
 
                 {formattedReleaseDate && (
                   <div className="spec-row">
-                    <span className="spec-label">Release Date</span>
+                    <span className="spec-label">
+                      {isTv ? 'First Aired' : 'Release Date'}
+                    </span>
                     <span className="spec-value">{formattedReleaseDate}</span>
                   </div>
                 )}
 
-                {formatCurrency(movie.budget) && (
+                {!isTv && formatCurrency(movie.budget) && (
                   <div className="spec-row">
                     <span className="spec-label">Budget</span>
                     <span className="spec-value">
@@ -357,7 +436,7 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
                   </div>
                 )}
 
-                {formatCurrency(movie.revenue) && (
+                {!isTv && formatCurrency(movie.revenue) && (
                   <div className="spec-row">
                     <span className="spec-label">Revenue</span>
                     <span className="spec-value">
@@ -366,7 +445,7 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
                   </div>
                 )}
 
-                {movie.belongs_to_collection && (
+                {!isTv && movie.belongs_to_collection && (
                   <div className="spec-row spec-collection">
                     <span className="spec-value collection-name">
                       <Layers size={15} />
@@ -432,10 +511,12 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
 
             <div className="trailers-scroll-row">
               {trailers.map((video) => (
-                <div
+                <button
+                  type="button"
                   key={video.id}
                   className="trailer-card"
                   onClick={() => setActiveTrailer(video)}
+                  aria-label={`Play ${video.name}`}
                 >
                   <img
                     src={`https://img.youtube.com/vi/${video.key}/hqdefault.jpg`}
@@ -449,7 +530,7 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
                     <p className="trailer-title">{video.name}</p>
                     <span className="trailer-type">{video.type}</span>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </section>
@@ -479,7 +560,7 @@ export default function MovieDetails({ isFavorite = [], onToggle }) {
             </div>
             <div className="trailer-iframe-wrap">
               <iframe
-                src={`https://www.youtube.com/embed/${activeTrailer.key}?autoplay=1&rel=0`}
+                src={`https://www.youtube-nocookie.com/embed/${activeTrailer.key}?autoplay=1&rel=0`}
                 title={activeTrailer.name}
                 allow="autoplay; encrypted-media; fullscreen"
                 allowFullScreen

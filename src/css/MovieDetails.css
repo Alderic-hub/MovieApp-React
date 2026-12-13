@@ -1,8 +1,8 @@
 .movie-details-page {
   position: relative;
   min-height: 100vh;
-  margin-top: -72px;
-  padding-top: 72px;
+  margin-top: calc(-1 * var(--nav-h));
+  padding-top: var(--nav-h);
   background-color: #0b0d12;
   color: var(--text-primary, #f5f7fa);
   overflow-x: hidden;
@@ -748,4 +748,21 @@
     width: 96px;
     height: 96px;
   }
+}
+
+/* Trailer cards are buttons now */
+button.trailer-card {
+  display: block;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.trailer-card:focus-visible,
+.details-back-btn:focus-visible,
+.details-play-btn:focus-visible,
+.details-watchlist-btn:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
 }
